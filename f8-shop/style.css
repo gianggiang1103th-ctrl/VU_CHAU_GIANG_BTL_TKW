@@ -1,0 +1,9 @@
+.external-style {
+  color: blue;              /* Màu chữ xanh dương */
+  background-color: lightyellow; /* Nền vàng nhạt */
+  font-size: 20px;          /* Cỡ chữ 20px */
+  font-weight: bold;        /* Chữ đậm */
+  border: 2px solid orange; /* Viền màu cam */
+  padding: 10px;            /* Khoảng đệm trong */
+  text-align: center;       /* Căn giữa nội dung */
+}

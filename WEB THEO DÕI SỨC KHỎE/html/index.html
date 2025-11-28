@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<!--
+  HealthTrack - Single-file SPA
+  - 6 'pages' (home, dashboard, health, nutrition, exercise, contact)
+  - Uses localStorage to persist user entries (health metrics, nutrition log, exercise log)
+  - Uses Chart.js (CDN) for simple charts on dashboard
+  - Save this file as `healthtrack_spa.html` and open in a browser (or use VS Code Live Server)
+-->
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HealthTrack - Theo dõi sức khỏe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{--bg:#f6f8fb;--card:#ffffff;--accent:#4f46e5;--muted:#6b7280}
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{margin:0;background:var(--bg);color:#0f172a}
+    header{background:linear-gradient(90deg,#eef2ff,white);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:10;border-bottom:1px solid #e6edf8}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    nav a{margin-left:12px;text-decoration:none;color:var(--muted);font-weight:600}
+    nav a.active{color:var(--accent)}
+    main{padding:22px;max-width:1100px;margin:20px auto}
+    .grid{display:grid;gap:16px}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    /* layout */
+    .cols-2{grid-template-columns:1fr 340px}
+    .hidden{display:none}
+    .center{text-align:center}
+    label{display:block;font-size:14px;margin:8px 0 6px;color:var(--muted)}
+    input,select,textarea{width:100%;padding:8px 10px;border:1px solid #e6eef7;border-radius:8px;font-size:14px}
+    button{background:var(--accent);color:white;border:none;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+    .muted{color:var(--muted);font-size:13px}
+    table{width:100%;border-collapse:collapse}
+    table td,table th{padding:8px;border-bottom:1px solid #f1f5f9;text-align:left}
+    .actions{display:flex;gap:8px}
+    @media (max-width:900px){.cols-2{grid-template-columns:1fr}.brand{gap:8px}nav{display:none}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">HT</div>
+      <div>
+        <div style="font-weight:700">HealthTrack</div>
+          <div class="muted" style="font-size:12px">Theo dõi sức khỏe cá nhân</div>
+      </div>
+    </div>
+    <nav>
+      <a href="#" data-page="home" class="active">Trang chủ</a>
+      <a href="#" data-page="dashboard">Dashboard</a>
+      <a href="#" data-page="health">Chỉ số sức khỏe</a>
+      <a href="#" data-page="nutrition">Dinh dưỡng</a>
+      <a href="#" data-page="exercise">Vận động</a>
+      <a href="#" data-page="contact">Liên hệ</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- HOME -->
+    <section id="page-home" class="card">
+      <h1>Chào mừng đến với HealthTrack</h1>
+      <p class="muted">Ứng dụng mẫu giúp bạn quản lý chỉ số sức khỏe, ghi nhật ký dinh dưỡng và vận động. Dự liệu được lưu cục bộ trên trình duyệt.</p>
+      <div style="display:flex;gap:10px;margin-top:12px">
+        <button data-goto="dashboard">Xem Dashboard</button>
+        <button data-goto="health" style="background:#10b9ab">Theo dõi chỉ số</button>
+        <button data-goto="nutrition" style="background:#10b9ab">Theo dõi dinh dưỡng</button>
+        <button data-goto="exercise" style="background:#10b9ab">Theo dõi vận động</button>
+        <button data-goto="contact" style="background:#10b9ab">Theo dõi liên hệ</button>
+      </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="page-dashboard" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2>Dashboard</h2>
+        <div class="muted">Tổng quan nhanh</div>
+      </div>
+      <div class="grid cols-2">
+        <div>
+          <div class="card">
+            <h3>Biểu đồ cân nặng theo thời gian</h3>
+            <canvas id="weightChart" height="180"></canvas>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <h3>Nhật ký dinh dưỡng (7 ngày gần nhất)</h3>
+            <table id="nutritionTable">
+              <thead><tr><th>Ngày</th><th>Món</th><th>Cal</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>Chỉ số hiện tại</h3>
+            <div id="currentMetrics"></div>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <h3>Nhật ký vận động (7 ngày gần nhất)</h3>
+            <table id="exerciseTable"><thead><tr><th>Ngày</th><th>Hoạt động</th><th>Phút</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HEALTH METRICS -->
+    <section id="page-health" class="card hidden">
+      <h2>Theo dõi chỉ số sức khỏe</h2>
+      <p class="muted">Nhập các chỉ số cơ bản. Mục đích: tính BMI và lưu lịch sử cân nặng.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div>
+          <label>Ngày</label>
+          <input type="date" id="metricDate" />
+        </div>
+        <div>
+          <label>Cân nặng (kg)</label>
+          <input type="number" id="weight" min="20" step="0.1" />
+        </div>
+        <div>
+          <label>Chiều cao (cm)</label>
+          <input type="number" id="height" min="80" step="0.1" />
+        </div>
+        <div>
+          <label>Nhịp tim (bpm)</label>
+          <input type="number" id="hr" min="30" />
+        </div>
+      </div>
+      <div style="margin-top:12px"><button id="saveMetric">Lưu chỉ số</button></div>
+
+      <div style="margin-top:16px" class="card">
+        <h3>Lịch sử cân nặng</h3>
+        <table id="metricsTable"><thead><tr><th>Ngày</th><th>Cân (kg)</th><th>Chiều cao (cm)</th><th>BMI</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <!-- NUTRITION -->
+    <section id="page-nutrition" class="card hidden">
+      <h2>Ghi nhật ký dinh dưỡng</h2>
+      <div style="display:grid;grid-template-columns:1fr 120px 120px;gap:12px;align-items:end">
+        <div>
+          <label>Ngày</label>
+          <input type="date" id="foodDate" />
+        </div>
+        <div>
+          <label>Món ăn</label>
+          <input type="text" id="foodName" placeholder="Ví dụ: Phở bò" />
+        </div>
+        <div>
+          <label>Cal (kcal)</label>
+          <input type="number" id="foodCal" />
+        </div>
+      </div>
+      <div style="margin-top:10px"><button id="addFood">Thêm</button></div>
+      <div style="margin-top:12px" class="card">
+        <h3>Danh sách ăn uống</h3>
+        <table id="foodTable"><thead><tr><th>Ngày</th><th>Món</th><th>Cal</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <!-- EXERCISE -->
+    <section id="page-exercise" class="card hidden">
+      <h2>Ghi nhật ký vận động</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr 120px;gap:12px;align-items:end">
+        <div>
+          <label>Ngày</label>
+          <input type="date" id="exDate" />
+        </div>
+        <div>
+          <label>Hoạt động</label>
+          <input type="text" id="exName" placeholder="Chạy, Đi bộ, Gym..." />
+        </div>
+        <div>
+          <label>Thời lượng (phút)</label>
+          <input type="number" id="exMin" />
+        </div>
+      </div>
+      <div style="margin-top:10px"><button id="addExercise">Thêm</button></div>
+      <div style="margin-top:12px" class="card">
+        <h3>Danh sách vận động</h3>
+        <table id="exTable"><thead><tr><th>Ngày</th><th>Hoạt động</th><th>Phút</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section id="page-contact" class="card hidden">
+      <h2>Liên hệ</h2>
+      <p class="muted">Gửi phản hồi hoặc yêu cầu hỗ trợ.</p>
+      <div style="max-width:600px">
+        <label>Họ tên</label>
+        <input type="text" id="contactName" />
+        <label>Email</label>
+        <input type="email" id="contactEmail" />
+        <label>Nội dung</label>
+        <textarea id="contactMessage" rows="6"></textarea>
+        <div style="margin-top:10px"><button id="sendContact">Gửi</button></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Simple SPA navigation
+    const pages = ['home','dashboard','health','nutrition','exercise','contact'];
+    function showPage(page){
+      pages.forEach(p=>{
+        const el = document.getElementById('page-'+p);
+        if(el) el.classList.toggle('hidden', p!==page);
+      });
+      document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active', a.dataset.page===page));
+    }
+    document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.page);}));
+    document.querySelectorAll('button[data-goto]').forEach(b=>b.addEventListener('click',e=>showPage(b.dataset.goto)));
+
+    // LocalStorage helpers
+    const storage = {
+      get(key,def=[]){try{const v=JSON.parse(localStorage.getItem(key));return v||def}catch(e){return def}},
+      set(key,val){localStorage.setItem(key,JSON.stringify(val))}
+    }
+
+    // Metrics
+    function calcBMI(weightKg,heightCm){if(!weightKg||!heightCm) return null; const h=heightCm/100; return +(weightKg/(h*h)).toFixed(1)}
+    function renderMetrics(){
+      const metrics = storage.get('metrics',[]).sort((a,b)=>new Date(b.date)-new Date(a.date));
+      const tbody = document.querySelector('#metricsTable tbody'); tbody.innerHTML='';
+      metrics.forEach(m=>{
+        const bmi = calcBMI(m.weight,m.height)||'-';
+        const tr = document.createElement('tr'); tr.innerHTML=`<td>${m.date}</td><td>${m.weight}</td><td>${m.height}</td><td>${bmi}</td>`; tbody.appendChild(tr);
+      });
+      // current metrics on dashboard
+      const current = metrics[0];
+      const curDiv = document.getElementById('currentMetrics');
+      if(current){curDiv.innerHTML = `<div><strong>Ngày:</strong> ${current.date}</div><div><strong>Cân:</strong> ${current.weight} kg</div><div><strong>Chiều cao:</strong> ${current.height} cm</div><div><strong>BMI:</strong> ${calcBMI(current.weight,current.height)}</div><div><strong>Nhịp tim:</strong> ${current.hr||'-'} bpm</div>`} else {curDiv.innerHTML='<div class="muted">Chưa có dữ liệu</div>'}
+
+      // Prepare chart
+      const weightData = metrics.slice().reverse();
+      const labels = weightData.map(m=>m.date);
+      const values = weightData.map(m=>m.weight);
+      if(window.weightChartInstance){window.weightChartInstance.data.labels = labels; window.weightChartInstance.data.datasets[0].data = values; window.weightChartInstance.update();}
+    }
+
+    document.getElementById('saveMetric').addEventListener('click',()=>{
+      const date = document.getElementById('metricDate').value || new Date().toISOString().slice(0,10);
+      const weight = parseFloat(document.getElementById('weight').value);
+      const height = parseFloat(document.getElementById('height').value);
+      const hr = parseInt(document.getElementById('hr').value)||null;
+      if(!weight || !height){alert('Vui lòng nhập cân nặng và chiều cao');return}
+      const metrics = storage.get('metrics',[]);
+      metrics.push({date,weight,height,hr});
+      storage.set('metrics',metrics);
+      renderMetrics();
+      alert('Đã lưu chỉ số');
+    });
+
+    // Nutrition
+    function renderFood(){
+      const foods = storage.get('foods',[]).sort((a,b)=>new Date(b.date)-new Date(a.date));
+      const tbody = document.querySelector('#foodTable tbody'); tbody.innerHTML='';
+      foods.forEach((f,idx)=>{
+        const tr = document.createElement('tr'); tr.innerHTML=`<td>${f.date}</td><td>${f.name}</td><td>${f.cal}</td><td><button data-del-food='${idx}'>Xóa</button></td>`; tbody.appendChild(tr);
+      });
+      document.querySelectorAll('[data-del-food]').forEach(b=>b.addEventListener('click',e=>{
+        const i = parseInt(e.target.dataset.delFood); const foods = storage.get('foods',[]); foods.splice(i,1); storage.set('foods',foods); renderFood(); renderDashboardTables();
+      }));
+    }
+    document.getElementById('addFood').addEventListener('click',()=>{
+      const date = document.getElementById('foodDate').value || new Date().toISOString().slice(0,10);
+      const name = document.getElementById('foodName').value.trim();
+      const cal = parseInt(document.getElementById('foodCal').value)||0;
+      if(!name){alert('Nhập tên món ăn');return}
+      const foods = storage.get('foods',[]); foods.push({date,name,cal}); storage.set('foods',foods); renderFood(); renderDashboardTables(); document.getElementById('foodName').value=''; document.getElementById('foodCal').value='';
+    });
+
+    // Exercise
+    function renderExercise(){
+      const exs = storage.get('exs',[]).sort((a,b)=>new Date(b.date)-new Date(a.date));
+      const tbody = document.querySelector('#exTable tbody'); tbody.innerHTML='';
+      exs.forEach((e,idx)=>{
+        const tr = document.createElement('tr'); tr.innerHTML=`<td>${e.date}</td><td>${e.name}</td><td>${e.min}</td><td><button data-del-ex='${idx}'>Xóa</button></td>`; tbody.appendChild(tr);
+      });
+      document.querySelectorAll('[data-del-ex]').forEach(b=>b.addEventListener('click',ev=>{
+        const i = parseInt(ev.target.dataset.delEx); const arr = storage.get('exs',[]); arr.splice(i,1); storage.set('exs',arr); renderExercise(); renderDashboardTables();
+      }));
+    }
+    document.getElementById('addExercise').addEventListener('click',()=>{
+      const date = document.getElementById('exDate').value || new Date().toISOString().slice(0,10);
+      const name = document.getElementById('exName').value.trim();
+      const min = parseInt(document.getElementById('exMin').value)||0;
+      if(!name){alert('Nhập hoạt động');return}
+      const arr = storage.get('exs',[]); arr.push({date,name,min}); storage.set('exs',arr); renderExercise(); renderDashboardTables(); document.getElementById('exName').value=''; document.getElementById('exMin').value='';
+    });
+
+    // Dashboard tables
+    function renderDashboardTables(){
+      const foods = storage.get('foods',[]).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,7);
+      const fbody = document.querySelector('#nutritionTable tbody'); fbody.innerHTML=''; foods.forEach(f=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${f.date}</td><td>${f.name}</td><td>${f.cal}</td>`;fbody.appendChild(tr)});
+      const exs = storage.get('exs',[]).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,7);
+      const ebody = document.querySelector('#exerciseTable tbody'); ebody.innerHTML=''; exs.forEach(e=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${e.date}</td><td>${e.name}</td><td>${e.min}</td>`;ebody.appendChild(tr)});
+    }
+
+    // Contact
+    document.getElementById('sendContact').addEventListener('click',()=>{
+      const name = document.getElementById('contactName').value.trim();
+      const email = document.getElementById('contactEmail').value.trim();
+      const msg = document.getElementById('contactMessage').value.trim();
+      if(!name||!email||!msg){alert('Vui lòng điền đầy đủ thông tin');return}
+      alert('Cảm ơn '+name+"! Phản hồi của bạn đã được ghi (lưu cục bộ).");
+      // we simply store locally as demo
+      const contacts = storage.get('contacts',[]); contacts.push({name,email,msg,date:new Date().toISOString()}); storage.set('contacts',contacts);
+      document.getElementById('contactName').value='';document.getElementById('contactEmail').value='';document.getElementById('contactMessage').value='';
+    });
+
+    // Initialize chart
+    const ctx = document.getElementById('weightChart').getContext('2d');
+    window.weightChartInstance = new Chart(ctx,{
+      type:'line',
+      data:{labels:[],datasets:[{label:'Cân nặng (kg)',data:[],fill:false,tension:0.2}]},
+      options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:false}}
+    }});
+
+    // initial render
+    renderMetrics(); renderFood(); renderExercise(); renderDashboardTables();
+    showPage('home');
+  </script>
+</body>
+</html>
